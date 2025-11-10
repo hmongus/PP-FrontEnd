@@ -1,0 +1,40 @@
+name: deploy-front
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+    
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build Angular (prod)
+        run: npm run build --if-present
+
+
+      - name: Package dist
+        run: |
+          OUTDIR=$(node -e "console.log(require('./angular.json').projects[Object.keys(require('./angular.json').projects)[0]].architect.build.options.outputPath)")
+          mkdir -p deploy
+          cp -r $OUTDIR/* deploy/
+          cd deploy && zip -r ../front.zip . && cd ..
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v2
+        with:
+          app-name: "FRONTEND_OREXE"
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_FRONT }}
+          package: front.zip
